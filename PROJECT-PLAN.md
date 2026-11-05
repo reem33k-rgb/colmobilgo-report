@@ -37,6 +37,14 @@ n8n Schedule 08:00 ──> מייל (ובהמשך וואטסאפ) עם לידי�
 - נתונים נשמרים במטמון Cloudflare ל-10 דק'; כפתור "רענון" מושך טרי. רענון אוטומטי כל 15 דק' כשהטווח כולל את היום.
 - שמות שלא ממופים כרגע (להוסיף לאקסל): `GoTo_ColmobilGo_NEW_26_OA_Display_Interstitial_DV360`, `(not set)`.
 
+### באוויר (שלב 3)
+- כתובת: https://colmobilgo-report.pages.dev (פרויקט Cloudflare Pages `colmobilgo-report`, בחשבון Cloudflare של Reem33k@gmail.com).
+- קוד הכניסה באוויר: `.secrets/prod-pin.txt` (שונה מהקוד המקומי). החלפת קוד: `npx wrangler pages secret put REPORT_PIN --project-name colmobilgo-report` ואז פריסה מחדש.
+- סודות באוויר: REPORT_PIN, SESSION_SECRET, N8N_KEY. `N8N_URL` ב-wrangler.toml. KV לנעילה: `RL` (`10c1e480cb194326bd432f6454b36ac1`).
+- פריסה: `npm run deploy` (או `npx wrangler pages deploy public --project-name colmobilgo-report --branch main`).
+- נבדק באוויר 5.11: בלי קוד 401, קוד שגוי נספר, קוד נכון עובד, 4.11 = 56, נעילה אחרי 5 טעויות עובדת, noindex פעיל.
+- החלטת המשתמש 5.11: מציגים רק "לידים" (כמו ב-CRM), בלי "טלפונים שונים".
+
 ## אבטחה
 - PIN בן 4 ספרות, נבדק בצד השרת, cookie חתום httpOnly ל-30 יום.
 - נעילה אחרי 5 ניסיונות שגויים (אחרת 4 ספרות נפרצות בדקות).
@@ -54,7 +62,7 @@ n8n Schedule 08:00 ──> מייל (ובהמשך וואטסאפ) עם לידי�
 | 0 | החלטות פתוחות (למטה) | רשימה סגורה | ✅ 5.11 |
 | 1 | שכבת נתונים ב-n8n | Workflow שמחזיר JSON של לידים מסוננים, תואם למספר ב-CRM | ✅ 5.11 - אומת: 4.11 = 56 |
 | 2 | דף דוח מקומי | HTML עם 3 חלקים, חיתוך זמן והשוואות, על נתונים אמיתיים | ✅ 5.11 - רץ מקומית (`npm run dev`, פורט 8788) |
-| 3 | GitHub + Cloudflare Pages + PIN | כתובת פרטית עובדת, רענון אוטומטי | |
+| 3 | GitHub + Cloudflare Pages + PIN | כתובת פרטית עובדת, רענון אוטומטי | ✅ Cloudflare 5.11 - https://colmobilgo-report.pages.dev · GitHub ממתין |
 | 4 | הודעת בוקר 08:00 | מייל יומי (וואטסאפ אחרי אישור תבנית ב-Meta) | בנוי, ממתין לחיבור Outlook ב-n8n |
 | 5 | חיבור Meta | הוצאה לפי קמפיין / Ad Set / מודעה, עלות לליד ולהצעה | |
 | 6 | תצוגת מודעות | תיקיית קריאייטיב + תצוגה מקדימה בלחיצה | |
