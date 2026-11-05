@@ -65,15 +65,9 @@
       <ul class="insights" id="insights"></ul>
     </section>
 
-    <section class="grid2">
-      <div class="block">
-        <div class="block-head"><h2>מגמה</h2><span class="muted small" id="trendNote"></span></div>
-        <div class="chart"><canvas id="trendChart"></canvas></div>
-      </div>
-      <div class="block">
-        <h2>לפי פלטפורמה</h2>
-        <div id="platforms"></div>
-      </div>
+    <section class="block">
+      <div class="block-head"><h2>מגמה</h2><span class="muted small" id="trendNote"></span></div>
+      <div class="chart"><canvas id="trendChart"></canvas></div>
     </section>
 
     <section class="block">
@@ -88,18 +82,17 @@
       <div class="table-wrap"><table class="tbl" id="campTable"></table></div>
     </section>
 
-    <section class="grid2">
-      <div class="block">
-        <h2>לפי Lead Source</h2>
-        <div class="table-wrap"><table class="tbl" id="sourceTable"></table></div>
+    <section class="block">
+      <div class="block-head">
+        <h2>ביצועי מודעות</h2>
+        <input id="adSearch" class="search" type="search" placeholder="חיפוש מודעה">
       </div>
-      <div class="block">
-        <h2>איכות נתונים</h2>
-        <div id="quality"></div>
-      </div>
+      <p class="muted small">כל מודעה בשורה אחת, מכל הקמפיינים יחד. לחיצה על כותרת עמודה ממיינת.</p>
+      <div class="table-wrap"><table class="tbl" id="adTable"></table></div>
+      <button id="adMore" class="ghost more" hidden></button>
     </section>
 
-    <p class="foot muted small">הנתונים לפי התצוגה "לידים ליסינגמיש- דוח כללי" ב-CRM (בלי כפולים ובדיקות), לפי שעון ישראל. כל ליד נספר פעם אחת, כמו ב-CRM. עלות לליד ולהצעה יתווספו עם חיבור מטא.</p>
+    <section id="alert" class="alert" hidden></section>
   </main>
 </div>
 

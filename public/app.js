@@ -29,8 +29,9 @@ const PRESETS = [
 /* ---------- state ---------- */
 const S = {
   preset: 'month', from: null, to: null, compare: 'prev',
-  filters: { platform: '', audience: '', status: '', ls: '' },
+  filters: { platform: '', audience: '', status: '' },
   names: 'display', sort: { key: 'leads', dir: -1 }, open: new Set(),
+  adSort: { key: 'leads', dir: -1 }, adQuery: '', adAll: false,
   loaded: null, rows: [], map: [], updatedAt: null, chart: null
 };
 try {
@@ -137,8 +138,7 @@ function pick(from, to, cutMin = null) {
     && (cutMin == null || r.d !== to || r.mi <= cutMin)
     && (!F.platform || r.pf === F.platform)
     && (!F.audience || r.au === F.audience)
-    && (!F.status || r.ns === F.status)
-    && (!F.ls || (r.ls || 'לא ידוע') === F.ls));
+    && (!F.status || r.ns === F.status));
 }
 function stats(list) {
   const phones = new Set();
@@ -159,7 +159,8 @@ async function refresh(fresh = false) {
   if (!cur[0] || !cur[1] || cur[0] > cur[1]) { showError('בחרו טווח תאריכים תקין.'); return; }
   const cmp = compareRange(cur);
   try {
-    await ensureData(cmp && cmp[0] < cur[0] ? cmp[0] : cur[0], cur[1], fresh);
+    const t = todayIso();
+    await ensureData(cmp && cmp[0] < cur[0] ? cmp[0] : cur[0], cur[1] > t ? cur[1] : t, fresh);
   } catch (e) {
     if (e.message !== 'auth') showError(e.message);
     return;
@@ -183,10 +184,9 @@ function render(cur, cmp) {
   renderKpis(a, b);
   renderInsights(A, B, a, b);
   renderTrend(cur, cmp, A, B);
-  renderPlatforms(A, B);
   renderCampaigns(A, B, a);
-  renderSources(A, a);
-  renderQuality(A);
+  renderAds(A);
+  renderAlert();
 }
 
 function delta(cur, prev, unit = '%') {
@@ -285,16 +285,6 @@ function renderTrend(cur, cmp, A, B) {
   });
 }
 
-function renderPlatforms(A, B) {
-  const total = A.length || 1;
-  const prev = B ? new Map([...groupBy(B, r => r.pf)].map(([k, l]) => [k, l.length])) : null;
-  const rows = [...groupBy(A, r => r.pf)].map(([k, l]) => ({ k, ...stats(l) })).sort((x, y) => y.leads - x.leads);
-  const max = rows[0]?.leads || 1;
-  $('platforms').innerHTML = rows.map(x => `
-    <div class="plat"><span>${esc(x.k)}</span><div class="bar"><i style="width:${(x.leads / max) * 100}%"></i></div><span class="num">${n(x.leads)}</span>
-    <span class="sub">${pct(x.leads, total)}% מהלידים · ${x.rate}% הצעת מחיר${prev ? ' · ' + delta(x.leads, prev.get(x.k) || 0) : ''}</span></div>`).join('') || '<p class="muted">אין נתונים</p>';
-}
-
 const COLS = [
   { key: 'name', label: 'שם' },
   { key: 'leads', label: 'לידים' },
@@ -358,24 +348,48 @@ function renderCampaigns(A, B, a) {
   $('campTable').innerHTML = html;
 }
 
-function renderSources(A, a) {
-  const rows = [...groupBy(A, r => r.ls || 'לא ידוע')].map(([k, l]) => ({ k, ...stats(l) })).sort((x, y) => y.leads - x.leads);
-  $('sourceTable').innerHTML = '<thead><tr><th>Lead Source</th><th>לידים</th><th>% מהכלל</th><th>הצעות</th><th>% הצעה</th></tr></thead><tbody>' +
-    rows.map(x => `<tr><td>${esc(x.k)}</td><td>${n(x.leads)}</td><td>${pct(x.leads, a.leads)}%</td><td>${n(x.quotes)}</td><td>${x.rate}%</td></tr>`).join('') + '</tbody>';
+/* ---------- ads (flat, across campaigns) ---------- */
+const AD_COLS = [
+  { key: 'name', label: 'מודעה' },
+  { key: 'leads', label: 'לידים' },
+  { key: 'quotes', label: 'הצעות מחיר' },
+  { key: 'rate', label: '% הצעת מחיר' },
+  { key: 'camps', label: 'קמפיינים' }
+];
+const AD_LIMIT = 25;
+function renderAds(A) {
+  const withAd = A.filter(r => r.a);
+  const q = S.adQuery.trim().toLowerCase();
+  let rows = [...groupBy(withAd, r => r.a)].map(([k, l]) => ({ name: k, ...stats(l), camps: new Set(l.map(r => r.cn)).size, campNames: [...new Set(l.map(r => r.cn))].join(' · ') }));
+  if (q) rows = rows.filter(r => r.name.toLowerCase().includes(q));
+  const { key, dir } = S.adSort;
+  rows.sort((a, b) => key === 'name' ? dir * a.name.localeCompare(b.name) : (dir * (a[key] - b[key])) || (b.leads - a.leads));
+  const shown = S.adAll ? rows : rows.slice(0, AD_LIMIT);
+  const max = Math.max(1, ...rows.map(r => r.leads));
+  let html = '<thead><tr>' + AD_COLS.map(c => `<th data-k="${c.key}" class="${S.adSort.key === c.key ? 'sorted' + (S.adSort.dir > 0 ? ' asc' : '') : ''}">${c.label}</th>`).join('') + '</tr></thead><tbody>';
+  html += shown.map(r => `<tr><td class="ad"><bdi>${esc(r.name)}</bdi></td><td>${n(r.leads)}<span class="share"><i style="width:${(r.leads / max) * 100}%"></i></span></td><td>${n(r.quotes)}</td><td>${r.rate}%</td><td class="muted small" title="${esc(r.campNames)}">${r.camps === 1 ? esc(r.campNames) : r.camps + ' קמפיינים'}</td></tr>`).join('')
+    || '<tr><td colspan="5" class="muted">אין לידים עם שם מודעה בטווח הזה</td></tr>';
+  const tot = stats(withAd);
+  html += `</tbody><tfoot><tr><td>סה״כ לידים עם שם מודעה</td><td>${n(tot.leads)}</td><td>${n(tot.quotes)}</td><td>${tot.rate}%</td><td></td></tr></tfoot>`;
+  $('adTable').innerHTML = html;
+  const more = $('adMore');
+  more.hidden = rows.length <= AD_LIMIT;
+  more.textContent = S.adAll ? 'הצג פחות' : `הצג את כל ${n(rows.length)} המודעות`;
 }
 
-function renderQuality(A) {
-  const tot = A.length || 1;
-  const noCamp = A.filter(r => !r.c).length;
-  const fb = A.filter(r => r.ls === 'Facebook');
-  const noTerm = fb.filter(r => !r.s).length, noAd = fb.filter(r => !r.a).length;
-  const unmapped = [...new Set(A.filter(r => r.c && !r.mapped).map(r => r.c))];
-  $('quality').innerHTML = `
-    <div class="q-row"><span>לידים בלי קמפיין</span><b>${n(noCamp)} (${pct(noCamp, tot)}%)</b></div>
-    <div class="q-row"><span>לידי פייסבוק בלי Ad Set</span><b>${n(noTerm)} מתוך ${n(fb.length)} (${pct(noTerm, fb.length)}%)</b></div>
-    <div class="q-row"><span>לידי פייסבוק בלי שם מודעה</span><b>${n(noAd)} מתוך ${n(fb.length)} (${pct(noAd, fb.length)}%)</b></div>
-    <div class="q-row"><span>שמות קמפיין שלא נמצאו בטבלת השמות</span><b>${n(unmapped.length)}</b></div>
-    ${unmapped.length ? '<ul class="q-list">' + unmapped.slice(0, 12).map(u => `<li>${esc(u)}</li>`).join('') + '</ul>' : ''}`;
+/* ---------- alert: Meta leads without an ad name (from ALERT_SINCE onward) ---------- */
+const ALERT_SINCE = '2026-11-05T15:00:00Z'; // 5.11.2026 17:00 Israel time - when the alert was turned on
+function renderAlert() {
+  const bad = S.rows.filter(r => r.t >= ALERT_SINCE && r.pf === 'מטא' && !r.a);
+  const box = $('alert');
+  if (!bad.length) { box.hidden = true; return; }
+  const by = [...groupBy(bad, r => r.c || NO_CAMP)].sort((x, y) => y[1].length - x[1].length);
+  const last = bad.reduce((m, r) => (r.t > m ? r.t : m), '');
+  const when = new Date(last).toLocaleString('he-IL', { timeZone: TZ, day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' });
+  box.innerHTML = `<h2>תקלה: ${n(bad.length)} לידים ממטא הגיעו בלי שם מודעה</h2>
+    <div>מאז 5.11 בשעה 17:00. האחרון הגיע ב-${when}. כנראה הליד נכנס רק דרך זאפייר ולא דרך n8n, או שהקמפיין לא מחובר.</div>
+    <ul>${by.map(([c, l]) => `<li><bdi>${esc(c)}</bdi>: ${n(l.length)}</li>`).join('')}</ul>`;
+  box.hidden = false;
 }
 
 /* ---------- filters ---------- */
@@ -388,8 +402,7 @@ function renderFilters() {
   $('filters').innerHTML =
     opts('platform', 'פלטפורמה', uniq(r => r.pf)) +
     opts('audience', 'קהל', uniq(r => r.au)) +
-    opts('status', 'חדש / ישן', uniq(r => r.ns)) +
-    opts('ls', 'Lead Source', uniq(r => r.ls || 'לא ידוע'));
+    opts('status', 'חדש / ישן', uniq(r => r.ns));
 }
 
 /* ---------- PIN ---------- */
@@ -442,6 +455,12 @@ function bind() {
     S.names = b.dataset.names; S.open.clear();
     document.querySelectorAll('.seg button').forEach(x => x.classList.toggle('on', x === b)); refresh();
   });
+  $('adTable').addEventListener('click', e => {
+    const th = e.target.closest('th[data-k]'); if (!th) return;
+    const k = th.dataset.k; S.adSort = { key: k, dir: S.adSort.key === k ? -S.adSort.dir : (k === 'name' ? 1 : -1) }; refresh();
+  });
+  $('adSearch').addEventListener('input', e => { S.adQuery = e.target.value; refresh(); });
+  $('adMore').addEventListener('click', () => { S.adAll = !S.adAll; refresh(); });
   $('refreshBtn').addEventListener('click', () => refresh(true));
   $('logoutBtn').addEventListener('click', async () => { await fetch('/api/logout', { method: 'POST' }); location.reload(); });
   // auto refresh every 15 minutes while the tab is open

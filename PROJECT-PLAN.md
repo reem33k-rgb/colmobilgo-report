@@ -39,7 +39,8 @@ n8n Schedule 08:00 ──> מייל (ובהמשך וואטסאפ) עם לידי�
 
 ### באוויר (שלב 3)
 - כתובת: https://colmobilgo-report.pages.dev (פרויקט Cloudflare Pages `colmobilgo-report`, בחשבון Cloudflare של Reem33k@gmail.com).
-- קוד הכניסה באוויר: `.secrets/prod-pin.txt` (שונה מהקוד המקומי). החלפת קוד: `npx wrangler pages secret put REPORT_PIN --project-name colmobilgo-report` ואז פריסה מחדש.
+- קוד הכניסה באוויר: `reem` (לפי בקשת המשתמש, 5.11; לא תלוי באותיות גדולות/קטנות). הקוד יכול להכיל אותיות, 4-32 תווים.
+- מייל הבוקר קורא את שמות הקמפיינים מ-`https://colmobilgo-report.pages.dev/campaign-map.json` - שינוי שם נעשה רק ב-`config/campaign-map.json` + `public/campaign-map.json` ופריסה. החלפת קוד: `npx wrangler pages secret put REPORT_PIN --project-name colmobilgo-report` ואז פריסה מחדש.
 - סודות באוויר: REPORT_PIN, SESSION_SECRET, N8N_KEY. `N8N_URL` ב-wrangler.toml. KV לנעילה: `RL` (`10c1e480cb194326bd432f6454b36ac1`).
 - פריסה: `npm run deploy` (או `npx wrangler pages deploy public --project-name colmobilgo-report --branch main`).
 - נבדק באוויר 5.11: בלי קוד 401, קוד שגוי נספר, קוד נכון עובד, 4.11 = 56, נעילה אחרי 5 טעויות עובדת, noindex פעיל.
