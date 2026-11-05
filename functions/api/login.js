@@ -13,7 +13,8 @@ export async function onRequestPost({ request, env }) {
   let pin = '';
   try { pin = String((await request.json()).pin || ''); } catch { /* empty */ }
 
-  if (/^\d{4}$/.test(pin) && env.REPORT_PIN && safeEqual(pin, env.REPORT_PIN)) {
+  pin = pin.trim().toLowerCase();
+  if (pin.length >= 4 && pin.length <= 32 && env.REPORT_PIN && safeEqual(pin, String(env.REPORT_PIN).trim().toLowerCase())) {
     if (env.RL) await env.RL.delete(key);
     return json({ ok: true }, 200, { 'Set-Cookie': await makeSessionCookie(env) });
   }

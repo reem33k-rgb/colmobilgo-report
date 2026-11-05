@@ -400,11 +400,7 @@ function showLock() {
 let pinBusy = false;
 function setupPin() {
   const inp = $('pinIn');
-  inp.addEventListener('input', () => {
-    inp.value = inp.value.replace(/\D/g, '').slice(0, 4);
-    if (inp.value.length === 4) submitPin(inp);
-  });
-  $('pinForm').addEventListener('submit', e => { e.preventDefault(); if (inp.value.length === 4) submitPin(inp); });
+  $('pinForm').addEventListener('submit', e => { e.preventDefault(); if (inp.value.trim().length >= 4) submitPin(inp); });
 }
 async function submitPin(inp) {
   if (pinBusy) return;

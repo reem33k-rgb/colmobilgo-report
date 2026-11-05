@@ -16,10 +16,11 @@
   <form id="pinForm" class="lock-card" autocomplete="off">
     <div class="lock-brand">Colmobil Go</div>
     <h1>דוח לידים</h1>
-    <p class="muted">הקלידו קוד בן 4 ספרות</p>
+    <p class="muted">הקלידו את קוד הכניסה</p>
     <div class="pin">
-      <input id="pinIn" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="4" aria-label="קוד" placeholder="••••" autocomplete="off">
+      <input id="pinIn" type="password" maxlength="32" aria-label="קוד" placeholder="••••" autocomplete="off" autocapitalize="off" spellcheck="false" dir="ltr">
     </div>
+    <button type="submit" class="enter">כניסה</button>
     <p id="pinMsg" class="pin-msg" role="alert"></p>
   </form>
 </div>

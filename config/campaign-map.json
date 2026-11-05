@@ -126,6 +126,13 @@
    "status": null,
    "audience": null,
    "platform": "אחר"
+  },
+  {
+   "match": "GoTo_ColmobilGo_NEW_26_OA_Display_Interstitial_DV360",
+   "name": "DV360 display",
+   "status": "חדש",
+   "audience": null,
+   "platform": "גוגל"
   }
  ]
 }
