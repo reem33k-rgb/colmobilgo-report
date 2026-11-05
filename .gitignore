@@ -1,0 +1,8 @@
+.secrets/
+node_modules/
+.dev.vars
+n8n/*.sdk.js
+node_modules/
+.wrangler/
+~$*
+n8n/*.html

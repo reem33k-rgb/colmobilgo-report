@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Colmobil Go · דוח לידים</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+<div id="lock" class="lock" hidden>
+  <form id="pinForm" class="lock-card" autocomplete="off">
+    <div class="lock-brand">Colmobil Go</div>
+    <h1>דוח לידים</h1>
+    <p class="muted">הקלידו קוד בן 4 ספרות</p>
+    <div class="pin">
+      <input id="pinIn" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="4" aria-label="קוד" placeholder="••••" autocomplete="off">
+    </div>
+    <p id="pinMsg" class="pin-msg" role="alert"></p>
+  </form>
+</div>
+
+<div id="app" hidden>
+  <header class="top">
+    <div class="title">
+      <span class="brand">Colmobil Go</span>
+      <h1>דוח לידים</h1>
+    </div>
+    <div class="top-actions">
+      <span id="updated" class="muted small"></span>
+      <button id="refreshBtn" class="ghost" title="רענון">רענון</button>
+      <button id="logoutBtn" class="ghost" title="יציאה">יציאה</button>
+    </div>
+  </header>
+
+  <section class="controls">
+    <div class="chips" id="presets" role="group" aria-label="טווח זמן"></div>
+    <div id="custom" class="custom" hidden>
+      <label>מ- <input type="date" id="fromIn"></label>
+      <label>עד <input type="date" id="toIn"></label>
+    </div>
+    <label class="compare">השוואה ל
+      <select id="compareSel">
+        <option value="prev">תקופה קודמת</option>
+        <option value="yoy">אותה תקופה שנה שעברה</option>
+        <option value="none">ללא השוואה</option>
+      </select>
+    </label>
+  </section>
+  <section class="filters" id="filters"></section>
+  <p id="rangeLabel" class="range-label"></p>
+
+  <div id="loading" class="loading" hidden>טוען נתונים מה-CRM…</div>
+  <div id="error" class="error" hidden></div>
+
+  <main id="report">
+    <section class="block">
+      <h2>תקציר מנהלים</h2>
+      <div class="kpis" id="kpis"></div>
+      <ul class="insights" id="insights"></ul>
+    </section>
+
+    <section class="grid2">
+      <div class="block">
+        <div class="block-head"><h2>מגמה</h2><span class="muted small" id="trendNote"></span></div>
+        <div class="chart"><canvas id="trendChart"></canvas></div>
+      </div>
+      <div class="block">
+        <h2>לפי פלטפורמה</h2>
+        <div id="platforms"></div>
+      </div>
+    </section>
+
+    <section class="block">
+      <div class="block-head">
+        <h2>קמפיינים, Ad Sets ומודעות</h2>
+        <div class="seg" role="group" aria-label="שם קמפיין">
+          <button data-names="display" class="on">שם מוצג</button>
+          <button data-names="raw">שם מקורי</button>
+        </div>
+      </div>
+      <p class="muted small">לחיצה על קמפיין פותחת את ה-Ad Sets, ולחיצה על Ad Set פותחת את המודעות. לחיצה על כותרת עמודה ממיינת.</p>
+      <div class="table-wrap"><table class="tbl" id="campTable"></table></div>
+    </section>
+
+    <section class="grid2">
+      <div class="block">
+        <h2>לפי Lead Source</h2>
+        <div class="table-wrap"><table class="tbl" id="sourceTable"></table></div>
+      </div>
+      <div class="block">
+        <h2>איכות נתונים</h2>
+        <div id="quality"></div>
+      </div>
+    </section>
+
+    <p class="foot muted small">הנתונים לפי התצוגה "לידים ליסינגמיש- דוח כללי" ב-CRM (בלי כפולים ובדיקות), לפי שעון ישראל. כל ליד נספר פעם אחת, כמו ב-CRM. עלות לליד ולהצעה יתווספו עם חיבור מטא.</p>
+  </main>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

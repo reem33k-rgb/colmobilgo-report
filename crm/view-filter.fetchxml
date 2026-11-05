@@ -1,0 +1,34 @@
+<!-- Source: CRM personal view "לידים ליסינגמיש- דוח כללי" (userquery 0bf784b6-644b-f011-877a-6045bdf62a53, owner Ziv Menahemof, modified 26/10/2026).
+     Only the filter is kept. The report swaps the "this-month" date condition for an explicit Israel-time range. -->
+<filter type="and">
+  <condition attribute="createdon" operator="this-month"/>
+  <condition attribute="gtg_campaign" operator="not-like" value="%WhatsApp Leasing%"/>
+  <filter type="or">
+    <filter type="and">
+      <condition attribute="c2g_membertypecode" operator="eq" value="2"/>
+      <condition attribute="c2g_businessunit" operator="eq" value="{eb8212a1-c820-ea11-a810-000d3a2d5883}"/>
+      <condition attribute="new_continuereglink" operator="null"/>
+    </filter>
+    <filter type="and">
+      <condition attribute="gtg_catalogtype" operator="not-null"/>
+      <condition attribute="c2g_businessunit" operator="eq" value="{eb8212a1-c820-ea11-a810-000d3a2d5883}"/>
+    </filter>
+    <condition attribute="c2g_leadsourcename" operator="in"><value>962940007</value><value>600920013</value><value>600920004</value><value>100000001</value><value>962940000</value><value>962940002</value><value>100000005</value><value>962940005</value><value>0</value></condition>
+    <filter type="and">
+      <condition attribute="c2g_leadsourcename" operator="eq" value="600920005"/>
+      <condition attribute="new_registrationsource" operator="in"><value>16</value><value>15</value></condition>
+    </filter>
+  </filter>
+  <condition attribute="ownerid" operator="in">
+    <value>{1f10f64a-7099-e811-8125-5065f38ba241}</value><!-- Sales team(IL) -->
+    <value>{ba1141bc-e6e6-ef11-be20-6045bdf62736}</value><!-- # Autotel CRM Website -->
+    <value>{3977b2e6-21be-ec11-983f-6045bd8b578b}</value><!-- Eden Gomri -->
+    <value>{bdb89f45-2184-ec11-8d21-6045bd8f721a}</value><!-- נדב ב. -->
+    <value>{cf41f071-f116-f011-998a-0022488814a3}</value><!-- Uri Hais -->
+    <value>{0c4160cc-9441-f111-88b4-000d3a202fc1}</value><!-- Atid Golan -->
+    <value>{cba99bb3-97ab-f111-aaac-7c1e52845031}</value><!-- Noy Degani -->
+  </condition>
+  <condition attribute="c2g_leadsourcename" operator="not-in"><value>962940001</value><value>962940003</value><value>962940004</value></condition>
+  <condition attribute="statuscode" operator="not-in"><value>100000017</value><value>600920041</value></condition>
+  <condition attribute="emailaddress1" operator="not-like" value="%gotoglobal%"/>
+</filter>

@@ -1,0 +1,131 @@
+{
+ "_note": "Generated from Excel column F. Match = CRM gtg_campaign after removing hidden RTL marks; exact match first, then 'contains'.",
+ "campaigns": [
+  {
+   "match": "KLG_GoTo_Conversions_Lead-ads_Leasing-FL-B2B_GO05E09E07B03A",
+   "name": "OLD | B2B | ליד אדס (מטא)",
+   "status": "ישן",
+   "audience": "עסקי",
+   "platform": "מטא"
+  },
+  {
+   "match": "KLG_GoTo_Conversion_Lead-ads_All_Leasing-FL-B2C_GO05D09E07B03A",
+   "name": "OLD | B2C | ליד אדס (מטא)",
+   "status": "ישן",
+   "audience": "פרטי",
+   "platform": "מטא"
+  },
+  {
+   "match": "KLG_GoTo_Pmax_Leasing_B2C_GO05F09E07B03A",
+   "name": "פימקס (גוגל)",
+   "status": null,
+   "audience": null,
+   "platform": "גוגל"
+  },
+  {
+   "match": "WhatsApp Flexlease",
+   "name": "וואטספ",
+   "status": null,
+   "audience": null,
+   "platform": "אחר"
+  },
+  {
+   "match": "KLG_GoTo_Conversion_Lead-ads_All_Leasing-FL-B2C_GO02B09E07B03A",
+   "name": "OLD | B2C | ליד אדס (מטא)",
+   "status": "ישן",
+   "audience": "פרטי",
+   "platform": "מטא"
+  },
+  {
+   "match": "KLG_GoTo_Conversion_LP_All_Leasing-FL-B2C_GO05D09B07B03A",
+   "name": "OLD | B2C | המרות לאתר (מטא)",
+   "status": "ישן",
+   "audience": "פרטי",
+   "platform": "מטא"
+  },
+  {
+   "match": "ColmobilGo_B2C_LeadForm_Launch",
+   "name": "NEW | B2C | ליד אדס (מטא)",
+   "status": "חדש",
+   "audience": "פרטי",
+   "platform": "מטא"
+  },
+  {
+   "match": "KLG_ColmobilGo_NEW_26_Conversions_Lead-ads_Leasing_B2C_GO05D09E07B03A",
+   "name": "NEW | B2C | ליד אדס (מטא)",
+   "status": "חדש",
+   "audience": "פרטי",
+   "platform": "מטא"
+  },
+  {
+   "match": "KLG_GoTo_Search_Generic_Lead_Leasing-FL_GO05E10C02B03A",
+   "name": "גוגל חיפוש-גנרי",
+   "status": null,
+   "audience": null,
+   "platform": "גוגל"
+  },
+  {
+   "match": "KLG_GoTo_Search_Generic_Lead_Leasing-FL-B2B_t1021",
+   "name": "גוגל חיפוש-גנרי",
+   "status": null,
+   "audience": null,
+   "platform": "גוגל"
+  },
+  {
+   "match": "Lead Form - GoTo & Colmobil - Leasing B2B - 22/02/2026",
+   "name": "OLD | B2B | ליד אדס (מטא)",
+   "status": "ישן",
+   "audience": "עסקי",
+   "platform": "מטא"
+  },
+  {
+   "match": "Lead Form - Leasing - 24/07",
+   "name": "העברה מגוטוליס",
+   "status": null,
+   "audience": null,
+   "platform": "מטא"
+  },
+  {
+   "match": "KLG_ColmobilGo_GoTo_Search_Brand_Leasing_FL_GO05D10C01B03A",
+   "name": "גוגל חיפוש-ברנד (מטא)",
+   "status": null,
+   "audience": null,
+   "platform": "מטא"
+  },
+  {
+   "match": "KLG_ColmobilGo_NEW_26_Conversion_LP_Leasing_B2C_GO05D09B07B03A",
+   "name": "NEW | B2C | המרות לאתר (מטא)",
+   "status": "חדש",
+   "audience": "פרטי",
+   "platform": "מטא"
+  },
+  {
+   "match": "KLG_GoTo_Traffic_Leasing_ADV_B2C_B2B_GO04D09A08E01A",
+   "name": "NEW | טראפיק (מטא)",
+   "status": "חדש",
+   "audience": null,
+   "platform": "מטא"
+  },
+  {
+   "match": "GoTo_ColmobilGo_NEW_26_YouTube_VRC_DV360",
+   "name": "NEW | יוטיוב",
+   "status": "חדש",
+   "audience": null,
+   "platform": "יוטיוב"
+  },
+  {
+   "match": "Lead Form - GoTo & Colmobil - Leasing",
+   "name": "OLD | ליד אדס (מטא)",
+   "status": "ישן",
+   "audience": null,
+   "platform": "מטא"
+  },
+  {
+   "match": "bio_link",
+   "name": "עמוד פייסבוק אורגני",
+   "status": null,
+   "audience": null,
+   "platform": "אחר"
+  }
+ ]
+}
