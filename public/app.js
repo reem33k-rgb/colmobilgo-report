@@ -436,6 +436,14 @@ function campType(name) {
   if (/טראפיק/.test(name)) return 'טראפיק';
   return 'אחר';
 }
+// Meta's own reported results vs real leads in the CRM view
+function metaVsCrm(r) {
+  if (!r.mr) return '';
+  const ratio = r.leads ? r.mr / r.leads : null;
+  const big = ratio == null || ratio >= 2;
+  const txt = ratio == null ? 'אין לידים ב-CRM' : (ratio >= 1.15 ? `פי ${ratio.toFixed(1)}` : ratio <= 0.85 ? `${Math.round(ratio * 100)}%` : 'תואם');
+  return `<span class="mvc${big ? ' bad' : ''}" title="מטא מדווחת ${n(r.mr)} תוצאות, ב-CRM יש ${n(r.leads)} לידים">מטא ${n(r.mr)} · CRM ${n(r.leads)} <b>(${txt})</b></span>`;
+}
 function renderOldNew(A, SA) {
   const block = $('oldNewBlock');
   if (!SA) {
@@ -449,7 +457,8 @@ function renderOldNew(A, SA) {
     const l = byL.get(k) || [], s = byS.get(k) || [];
     const st = (l.concat(s).find(r => r.ns) || {}).ns || '';
     const sp = sumSp(s), q = l.filter(r => r.yes).length;
-    return { name: k, status: st === 'חדש' ? 'new' : st === 'ישן' ? 'old' : '', type: campType(k), sp, leads: l.length, quotes: q,
+    const mr = s.reduce((t, r) => t + (r.mr || 0), 0);
+    return { name: k, status: st === 'חדש' ? 'new' : st === 'ישן' ? 'old' : '', type: campType(k), sp, leads: l.length, quotes: q, mr,
       rate: pct(q, l.length), cpl: div(sp, l.length), cpq: div(sp, q) };
   }).filter(r => r.sp > 0); // only campaigns that actually spent in the Meta account
   if (!rows.length) { $('onSummary').innerHTML = '<p class="muted">אין נתוני מטא בטווח הזה.</p>'; $('onRows').innerHTML = ''; $('onConclusions').innerHTML = ''; return; }
@@ -499,7 +508,7 @@ function renderOldNew(A, SA) {
     return `<div class="on-row ${r.status || 'na'}">
       <div class="on-name"><span class="nm" title="${esc(r.name)}">${esc(r.name)}</span><span class="tag">${r.type}</span></div>
       <div class="on-bar">${bar}${avg && r.type !== 'טראפיק' ? `<span class="avg-mark" style="right:${(avg / maxCpq) * 100}%" title="ממוצע ${money(avg).replace(/<[^>]+>/g, '')}"></span>` : ''}</div>
-      <div class="on-nums small"><span>${money(r.sp)} הוצאה</span><span>${n(r.leads)} לידים</span><span>${n(r.quotes)} הצעות (${r.rate}%)</span></div>
+      <div class="on-nums small"><span>${money(r.sp)} הוצאה</span><span>${n(r.leads)} לידים</span><span>${n(r.quotes)} הצעות (${r.rate}%)</span>${metaVsCrm(r)}</div>
       <div class="on-rec"><span class="rec ${r.rec}">${r.recTxt}</span><span class="muted small">${r.why}</span></div>
     </div>`;
   }).join('');

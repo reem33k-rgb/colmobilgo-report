@@ -232,3 +232,7 @@ tr.open .nm, td.full .nm { white-space: normal; overflow: visible; max-width: 46
   .cpq-bar { max-width: none; }
   .on-rec { flex-direction: row; align-items: center; gap: 8px; }
 }
+
+.mvc { display: inline-block; padding: 1px 8px; border-radius: 999px; background: var(--line); color: var(--ink-2); }
+.mvc b { font-weight: 500; }
+.mvc.bad { background: color-mix(in srgb, var(--rec-down) 12%, transparent); color: var(--rec-down); }

@@ -87,6 +87,8 @@ n8n Schedule 08:00 ──> מייל (ובהמשך וואטסאפ) עם לידי�
 - בטיוטה (לא מפורסם): נוסף "Send Email (Outlook)" ו-Gmail כובה. חסר: אישור אדמין ב-Microsoft לאפליקציית n8n -> חיבור marketingteam@gotoglobal.com -> Publish -> ניסיון.
 - הגרסה המפורסמת עדיין שולחת מ-Gmail (תיחסם כנראה) עד שיפורסם.
 
+- עדכון 8.11 (ערב): Outlook עדיין ללא הרשאה, לכן המייל נשלח מ-Gmail (Gmail פעיל, Outlook כבוי בגרסה המפורסמת). המיילים נוחתים בזבל - צריך לסמן "לא זבל" ב-Outlook. נמענים קבועים: reem.kl@, marketingteam@, dana.r@gotoglobal.com. נשלח טסט (סופ"ש: 97 לידים) גם לדנה. **שעת השליחה שונתה ל-10:30 (שעון ישראל), כל יום** - ה-Workflow נקרא כעת "Morning Leads Email 10:30".
+
 ## פתוח
 1. אישור אדמין ל-n8n ב-Microsoft + חיבור Outlook (ראה למעלה).
 2. מיפוי קמפיינים לא ממופים: KLG_GoTo_HR_GO03A09E07B03A, KLG_GoTo_Lead-ads_GoToLeas_GO07E09E07B03A, KLG GoTo Conversion Lead-ads All Leasing-FL-B2C t1039GO02B09E07B03A, GoTo_ColmobilGo_NEW_26_IDX_Preroll_NETWORK.
