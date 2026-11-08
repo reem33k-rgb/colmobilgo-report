@@ -465,7 +465,8 @@ function renderAds(A, SA) {
 /* ---------- alert: Meta leads without an ad name (from ALERT_SINCE onward) ---------- */
 const ALERT_SINCE = '2026-11-05T15:00:00Z'; // 5.11.2026 17:00 Israel time - when the alert was turned on
 function renderAlert() {
-  const bad = S.rows.filter(r => r.t >= ALERT_SINCE && r.pf === 'מטא' && !r.a);
+  // GoToLease form leads (manual transfers) never carry an ad name - not a fault
+  const bad = S.rows.filter(r => r.t >= ALERT_SINCE && r.pf === 'מטא' && !r.a && !/^Lead Form - Leasing - 24\/07/.test(r.c || ''));
   const box = $('alert');
   if (!bad.length) { box.hidden = true; return; }
   const by = [...groupBy(bad, r => r.c || NO_CAMP)].sort((x, y) => y[1].length - x[1].length);
