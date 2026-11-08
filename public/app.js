@@ -223,6 +223,7 @@ function render(cur, cmp) {
   renderTrend(cur, cmp, A, B);
   renderCampaigns(A, B, a, SA);
   renderAds(A, SA);
+  renderOldNew(A, SA);
   renderAlert();
 }
 
@@ -426,6 +427,99 @@ function renderCampaigns(A, B, a, SA) {
   const mc = SA ? metaCosts(A, sumSp(SA)) : null;
   html += `</tbody><tfoot><tr><td>סה״כ</td><td>${n(a.leads)}</td><td>100%</td><td>${n(a.quotes)}</td><td>${a.rate}%</td><td>${mc ? money(mc.sp) : ''}</td><td>${mc ? money(mc.cpl) : ''}</td><td>${mc ? money(mc.cpq) : ''}</td><td></td></tr></tfoot>`;
   $('campTable').innerHTML = html;
+}
+
+/* ---------- old vs new Meta campaigns, with recommendations ---------- */
+function campType(name) {
+  if (/ליד אדס/.test(name)) return 'ליד אדס';
+  if (/המרות לאתר/.test(name)) return 'המרות לאתר';
+  if (/טראפיק/.test(name)) return 'טראפיק';
+  return 'אחר';
+}
+function renderOldNew(A, SA) {
+  const block = $('oldNewBlock');
+  if (!SA) {
+    $('onSummary').innerHTML = `<p class="muted">${S.spendErr ? 'נתוני מטא לא נטענו. נסו לרענן.' : 'טוען נתוני מטא…'}</p>`;
+    $('onRows').innerHTML = ''; $('onConclusions').innerHTML = '';
+    return;
+  }
+  const leads = A.filter(r => r.pf === 'מטא' && !NO_COST.has(r.cn));
+  const byL = groupBy(leads, r => r.cn), byS = groupBy(SA.filter(r => !NO_COST.has(r.cn)), r => r.cn);
+  let rows = [...new Set([...byL.keys(), ...byS.keys()])].map(k => {
+    const l = byL.get(k) || [], s = byS.get(k) || [];
+    const st = (l.concat(s).find(r => r.ns) || {}).ns || '';
+    const sp = sumSp(s), q = l.filter(r => r.yes).length;
+    return { name: k, status: st === 'חדש' ? 'new' : st === 'ישן' ? 'old' : '', type: campType(k), sp, leads: l.length, quotes: q,
+      rate: pct(q, l.length), cpl: div(sp, l.length), cpq: div(sp, q) };
+  }).filter(r => r.sp > 0); // only campaigns that actually spent in the Meta account
+  if (!rows.length) { $('onSummary').innerHTML = '<p class="muted">אין נתוני מטא בטווח הזה.</p>'; $('onRows').innerHTML = ''; $('onConclusions').innerHTML = ''; return; }
+
+  const measured = rows.filter(r => r.type !== 'טראפיק');
+  const tot = measured.reduce((t, r) => ({ sp: t.sp + r.sp, q: t.q + r.quotes }), { sp: 0, q: 0 });
+  const avg = div(tot.sp, tot.q);
+  for (const r of rows) {
+    if (r.type === 'טראפיק') { r.rec = 'info'; r.recTxt = 'חשיפה'; r.why = 'קמפיין חשיפה, לא נמדד לפי הצעות מחיר'; continue; }
+    if (!avg) { r.rec = 'wait'; r.recTxt = 'מוקדם לקבוע'; r.why = 'אין עדיין הצעות מחיר בטווח'; continue; }
+    if (r.quotes === 0) {
+      if (r.sp >= avg) { r.rec = 'down'; r.recTxt = 'להחליש'; r.why = `הוציא ${money(r.sp)} בלי אף הצעת מחיר`; }
+      else { r.rec = 'wait'; r.recTxt = 'מוקדם לקבוע'; r.why = 'הוצאה נמוכה מכדי לשפוט'; }
+    } else if (r.quotes < 3 && r.sp < avg * 2) { r.rec = 'wait'; r.recTxt = 'מוקדם לקבוע'; r.why = 'מעט הצעות מחיר עד כה'; }
+    else if (r.cpq <= avg * 0.75) { r.rec = 'up'; r.recTxt = 'לחזק'; r.why = `זול ב-${Math.round((1 - r.cpq / avg) * 100)}% מהממוצע להצעה`; }
+    else if (r.cpq >= avg * 1.75) { r.rec = 'down'; r.recTxt = 'להחליש'; r.why = `יקר פי ${(r.cpq / avg).toFixed(1)} מהממוצע להצעה`; }
+    else { r.rec = 'keep'; r.recTxt = 'להשאיר'; r.why = 'קרוב לממוצע'; }
+  }
+  const order = { new: 0, old: 1, '': 2 };
+  rows.sort((a, b) => (order[a.status] - order[b.status]) || ((a.cpq ?? Infinity) - (b.cpq ?? Infinity)) || (b.sp - a.sp));
+
+  // summary cards: old vs new
+  const grp = st => {
+    const g = measured.filter(r => r.status === st);
+    const sp = g.reduce((t, r) => t + r.sp, 0), l = g.reduce((t, r) => t + r.leads, 0), q = g.reduce((t, r) => t + r.quotes, 0);
+    return { n: g.length, sp, l, q, rate: pct(q, l), cpl: div(sp, l), cpq: div(sp, q) };
+  };
+  const O = grp('old'), N = grp('new');
+  const card = (cls, title, g) => `<div class="on-card ${cls}"><div class="on-title">${title}<span class="muted small"> · ${g.n} קמפיינים · ${pct(g.sp, tot.sp)}% מההוצאה</span></div>
+    <div class="on-metrics">
+      <div><span>עלות להצעה</span><b>${money(g.cpq)}</b></div>
+      <div><span>הצעות מחיר</span><b>${n(g.q)}</b></div>
+      <div><span>% הצעה</span><b>${g.rate}%</b></div>
+      <div><span>עלות לליד</span><b>${money(g.cpl)}</b></div>
+      <div><span>לידים</span><b>${n(g.l)}</b></div>
+      <div><span>הוצאה</span><b>${money(g.sp)}</b></div>
+    </div></div>`;
+  $('onSummary').innerHTML = card('new', 'חדש', N) + card('old', 'ישן', O);
+
+  // per-campaign rows with a cost-per-quote bar
+  const maxCpq = Math.max(1, ...rows.filter(r => r.cpq != null).map(r => r.cpq), avg || 0);
+  $('onRows').innerHTML = rows.map(r => {
+    const w = r.cpq != null ? Math.max(4, (r.cpq / maxCpq) * 100) : 100;
+    const bar = r.type === 'טראפיק' ? '<span class="muted small">לא רלוונטי</span>'
+      : r.cpq != null ? `<div class="cpq-bar"><i style="width:${w}%"></i></div><b class="cpq-val">${money(r.cpq)}</b>`
+      : `<div class="cpq-bar empty"><i style="width:100%"></i></div><b class="cpq-val">אין הצעות</b>`;
+    return `<div class="on-row ${r.status || 'na'}">
+      <div class="on-name"><span class="nm" title="${esc(r.name)}">${esc(r.name)}</span><span class="tag">${r.type}</span></div>
+      <div class="on-bar">${bar}${avg && r.type !== 'טראפיק' ? `<span class="avg-mark" style="right:${(avg / maxCpq) * 100}%" title="ממוצע ${money(avg).replace(/<[^>]+>/g, '')}"></span>` : ''}</div>
+      <div class="on-nums small"><span>${money(r.sp)} הוצאה</span><span>${n(r.leads)} לידים</span><span>${n(r.quotes)} הצעות (${r.rate}%)</span></div>
+      <div class="on-rec"><span class="rec ${r.rec}">${r.recTxt}</span><span class="muted small">${r.why}</span></div>
+    </div>`;
+  }).join('');
+
+  // conclusions
+  const out = [];
+  if (O.cpq && N.cpq) {
+    const better = N.cpq < O.cpq ? 'החדשים' : 'הישנים';
+    out.push(`בממוצע, הצעת מחיר מקמפיין <b>חדש</b> עלתה ${money(N.cpq)} ומקמפיין <b>ישן</b> ${money(O.cpq)}. ${better} יעילים יותר בטווח הזה.`);
+  }
+  const byType = t => { const g = measured.filter(r => r.type === t); const sp = g.reduce((s, r) => s + r.sp, 0), q = g.reduce((s, r) => s + r.quotes, 0); return { sp, q, cpq: div(sp, q) }; };
+  const LA = byType('ליד אדס'), LP = byType('המרות לאתר');
+  if (LA.sp && LP.sp) out.push(`לפי סוג: ליד אדס ${money(LA.cpq)} להצעה, המרות לאתר ${LP.q ? money(LP.cpq) : 'בלי הצעות'} להצעה. המרות לאתר קיבלו ${pct(LP.sp, tot.sp)}% מהתקציב והביאו ${pct(LP.q, tot.q)}% מהצעות המחיר.`);
+  const ups = rows.filter(r => r.rec === 'up'), downs = rows.filter(r => r.rec === 'down');
+  if (ups.length || downs.length) {
+    out.push(`המלצה: ${ups.length ? 'לחזק את <b>' + ups.map(r => esc(r.name)).join('</b>, <b>') + '</b>' : ''}${ups.length && downs.length ? ', ובמקביל ' : ''}${downs.length ? 'להחליש את <b>' + downs.map(r => esc(r.name)).join('</b>, <b>') + '</b>' : ''}. מומלץ לשנות תקציב בהדרגה, עד כ-20%–30% בכל פעם, ולבדוק שוב אחרי שבוע.`);
+  }
+  out.push({ warn: true, t: 'שימו לב: הצעות מחיר נשלחות בדרך כלל עד יומיים אחרי הליד, לכן הימים האחרונים בטווח עדיין חסרים. כדאי להחליט לפי טווח של לפחות שבוע.' });
+  $('onConclusions').innerHTML = out.map(o => typeof o === 'string' ? `<li>${o}</li>` : `<li class="warn">${o.t}</li>`).join('');
+  block.hidden = false;
 }
 
 /* ---------- ads (flat, across campaigns) ---------- */
