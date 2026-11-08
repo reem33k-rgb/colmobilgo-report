@@ -214,6 +214,11 @@ function render(cur, cmp) {
   renderFilters();
   const SA = pickSpend(cur), SB = cmp ? pickSpend(cmp) : null;
   renderKpis(a, b, A, B, SA, SB);
+  const cmpDays = cmp ? (cmp[0] === cmp[1] ? fmtDay(cmp[0]) : `${fmtDay(cmp[0])}–${fmtDay(cmp[1])}`) : '';
+  const cmpName = S.compare === 'yoy' ? 'אותה תקופה בשנה שעברה' : (daysBetween(cur[0], cur[1]) === 1 ? 'היום הקודם' : 'אותו מספר ימים בתקופה הקודמת');
+  $('kpiNote').innerHTML = cmp
+    ? `האחוז הירוק או האדום מתחת לכל מספר = השינוי לעומת <b>${cmpDays}${hhmm}</b> (${cmpName}${hhmm ? ', עד אותה שעה' : ''}).`
+    : 'ההשוואה כבויה. אפשר להפעיל אותה ב"השוואה ל".';
   renderInsights(A, B, a, b);
   renderTrend(cur, cmp, A, B);
   renderCampaigns(A, B, a, SA);
