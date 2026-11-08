@@ -14,7 +14,7 @@
 
 <div id="lock" class="lock" hidden>
   <form id="pinForm" class="lock-card" autocomplete="off">
-    <div class="lock-brand">Colmobil Go</div>
+    <img class="logo lock-logo" src="logo.png" alt="Colmobil Go">
     <h1>דוח לידים</h1>
     <p class="muted">הקלידו את קוד הכניסה</p>
     <div class="pin">
@@ -28,7 +28,7 @@
 <div id="app" hidden>
   <header class="top">
     <div class="title">
-      <span class="brand">Colmobil Go</span>
+      <img class="logo" src="logo.png" alt="Colmobil Go">
       <h1>דוח לידים</h1>
     </div>
     <div class="top-actions">
@@ -78,7 +78,7 @@
           <button data-names="raw">שם מקורי</button>
         </div>
       </div>
-      <p class="muted small">לחיצה על קמפיין פותחת את ה-Ad Sets, ולחיצה על Ad Set פותחת את המודעות. לחיצה על כותרת עמודה ממיינת.</p>
+      <p class="muted small">לחיצה על קמפיין פותחת את ה-Ad Sets ואת המודעות. לחיצה על כותרת עמודה ממיינת. לחיצה על תמונה מגדילה אותה.</p>
       <div class="table-wrap"><table class="tbl" id="campTable"></table></div>
     </section>
 
@@ -87,13 +87,21 @@
         <h2>ביצועי מודעות</h2>
         <input id="adSearch" class="search" type="search" placeholder="חיפוש מודעה">
       </div>
-      <p class="muted small">כל מודעה בשורה אחת, מכל הקמפיינים יחד. לחיצה על כותרת עמודה ממיינת.</p>
+      <p class="muted small">כל מודעה בשורה אחת, מכל הקמפיינים יחד. לחיצה על שם מציגה אותו במלואו, ולחיצה על תמונה מגדילה אותה.</p>
       <div class="table-wrap"><table class="tbl" id="adTable"></table></div>
       <button id="adMore" class="ghost more" hidden></button>
     </section>
 
     <section id="alert" class="alert" hidden></section>
   </main>
+</div>
+
+<div id="lightbox" class="lightbox" hidden role="dialog" aria-label="תצוגה מקדימה של המודעה">
+  <figure>
+    <img id="lbImg" alt="">
+    <figcaption id="lbCap"></figcaption>
+  </figure>
+  <button class="lb-close" aria-label="סגירה">✕</button>
 </div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>

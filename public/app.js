@@ -17,12 +17,7 @@ const fmtDay = iso => { const [y, m, d] = iso.split('-'); return `${+d}.${+m}.${
 const PRESETS = [
   { id: 'today', label: 'היום', range: t => [t, t] },
   { id: 'yesterday', label: 'אתמול', range: t => [addDays(t, -1), addDays(t, -1)] },
-  { id: '7d', label: '7 ימים', range: t => [addDays(t, -6), t] },
-  { id: '30d', label: '30 ימים', range: t => [addDays(t, -29), t] },
   { id: 'month', label: 'החודש', range: t => [monthStart(t), t] },
-  { id: 'lastMonth', label: 'חודש קודם', range: t => { const e = addDays(monthStart(t), -1); return [monthStart(e), e]; } },
-  { id: '90d', label: '90 ימים', range: t => [addDays(t, -89), t] },
-  { id: 'year', label: 'השנה', range: t => [t.slice(0, 4) + '-01-01', t] },
   { id: 'custom', label: 'טווח מותאם', range: null }
 ];
 
@@ -31,7 +26,7 @@ const S = {
   preset: 'month', from: null, to: null, compare: 'prev',
   filters: { platform: '', audience: '', status: '' },
   names: 'display', sort: { key: 'leads', dir: -1 }, open: new Set(),
-  adSort: { key: 'leads', dir: -1 }, adQuery: '', adAll: false, spend: {}, spendErr: false,
+  adSort: { key: 'leads', dir: -1 }, adQuery: '', adAll: false, spend: {}, spendErr: false, thumbs: {},
   loaded: null, rows: [], map: [], updatedAt: null, chart: null
 };
 try {
@@ -46,11 +41,12 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': 
 const nf = new Intl.NumberFormat('he-IL');
 const n = v => nf.format(v);
 const pct = (a, b) => (b ? Math.round((a / b) * 1000) / 10 : 0);
-const money = v => (v == null || !isFinite(v) ? '—' : '₪' + nf.format(Math.round(v)));
+const money = v => (v == null || !isFinite(v) ? '—' : '<bdi dir="ltr">₪' + nf.format(Math.round(v)) + '</bdi>');
 const div = (a, b) => (b ? a / b : null);
 
 /* ---------- campaign mapping ---------- */
-const NO_CAMP = 'ללא קמפיין';
+const NO_CAMP = 'אורגני';
+const NO_COST = new Set(['העברה מגוטוליס', 'HR - גיוס עובדים']);
 // Matching: exact -> "contains" ignoring spaces/underscores/case -> unique campaign code (e.g. GO02B09E07B03A).
 const norm = s => String(s).toLowerCase().replace(/[^a-z0-9֐-׿]/g, '');
 const CODE = /GO\d{2}[A-Z]\d{2}[A-Z]\d{2}[A-Z]\d{2}[A-Z]/i;
@@ -126,6 +122,7 @@ async function loadSpend(range, fresh) {
       const k = classify(r.c);
       return { ...r, cn: k.name, pf: 'מטא', au: k.audience, ns: k.status, mapped: k.mapped };
     });
+    Object.assign(S.thumbs, data.thumbs || {});
     S.spendErr = false;
   } catch (e) {
     if (e.message === 'auth') throw e;
@@ -191,12 +188,15 @@ async function refresh(fresh = false) {
   try {
     const t = todayIso();
     await ensureData(cmp && cmp[0] < cur[0] ? cmp[0] : cur[0], cur[1] > t ? cur[1] : t, fresh);
-    await Promise.all([loadSpend(cur, fresh), loadSpend(cmp, fresh)]);
   } catch (e) {
     if (e.message !== 'auth') showError(e.message);
     return;
   }
   render(cur, cmp);
+  const need = [cur, cmp].filter(r => r && (fresh || !S.spend[r[0] + '|' + r[1]]));
+  if (!need.length) return;
+  try { await Promise.all(need.map(r => loadSpend(r, fresh))); } catch (e) { return; }
+  if (currentRange().join() === cur.join()) render(cur, cmp);
 }
 
 function render(cur, cmp) {
@@ -242,12 +242,12 @@ function deltaCost(cur, prev, neutral) {
   return `<span class="${cls}"><bdi dir="ltr">${d > 0 ? '+' : ''}${d}%</bdi></span>`;
 }
 function metaCosts(list, sp) {
-  const m = list.filter(r => r.pf === 'מטא');
+  const m = list.filter(r => r.pf === 'מטא' && !NO_COST.has(r.cn));
   const q = m.filter(r => r.yes).length;
   return { sp, leads: m.length, quotes: q, cpl: div(sp, m.length), cpq: div(sp, q) };
 }
 function renderKpis(a, b, A, B, SA, SB) {
-  const k = (lbl, val, cmpHtml, prevTxt) => `<div class="kpi"><div class="lbl">${lbl}</div><div class="val">${val}</div><div class="cmp">${cmpHtml} ${prevTxt ? '· קודם ' + prevTxt : ''}</div></div>`;
+  const k = (lbl, val, cmpHtml) => `<div class="kpi"><div class="lbl">${lbl}</div><div class="val">${val}</div><div class="cmp">${cmpHtml}</div></div>`;
   $('kpis').innerHTML =
     k('לידים', n(a.leads), delta(a.leads, b?.leads), b ? n(b.leads) : '') +
     k('נשלחה הצעת מחיר', n(a.quotes), delta(a.quotes, b?.quotes), b ? n(b.quotes) : '') +
@@ -255,7 +255,7 @@ function renderKpis(a, b, A, B, SA, SB) {
     costKpis(A, B, SA, SB);
 }
 function costKpis(A, B, SA, SB) {
-  const k = (lbl, val, cmpHtml, prevTxt, note) => `<div class="kpi cost"><div class="lbl">${lbl}</div><div class="val">${val}</div><div class="cmp">${cmpHtml} ${prevTxt ? '· קודם ' + prevTxt : ''}</div>${note || ''}</div>`;
+  const k = (lbl, val, cmpHtml, prevTxt, note) => `<div class="kpi cost"><div class="lbl">${lbl}</div><div class="val">${val}</div><div class="cmp">${cmpHtml}</div>${note || ''}</div>`;
   if (!SA) return `<div class="kpi soon"><div class="lbl">הוצאה ועלויות במטא</div><div class="val">₪ —</div><div class="cmp">${S.spendErr ? 'נתוני מטא לא נטענו. נסו לרענן' : 'טוען…'}</div></div>`;
   const x = metaCosts(A, sumSp(SA)), y = SB && B ? metaCosts(B, sumSp(SB)) : null;
   return k('הוצאה במטא', money(x.sp), y ? deltaCost(x.sp, y.sp, true) : '', y ? money(y.sp) : '') +
@@ -346,8 +346,7 @@ const COLS = [
   { key: 'sp', label: 'הוצאה' },
   { key: 'cpl', label: 'עלות לליד' },
   { key: 'cpq', label: 'עלות להצעה' },
-  { key: 'delta', label: 'שינוי' },
-  { key: 'ls', label: 'Lead Source עיקרי' }
+  { key: 'delta', label: 'שינוי' }
 ];
 function topLs(list) {
   const g = [...groupBy(list, r => r.ls || 'לא ידוע')].sort((a, b) => b[1].length - a[1].length);
@@ -377,10 +376,15 @@ function buildRows(list, prevList, keyFn, total, spList) {
   });
   return rows;
 }
-function rowHtml(r, level, id, label, hasKids, extraTag = '') {
+const nm = (text, prefix = '') => `<bdi class="nm" title="${esc(prefix + text)}">${esc(prefix + text)}</bdi>`;
+function thumb(adName, cls = '') {
+  const t = adName && S.thumbs[adName];
+  return t ? `<img class="thumb ${cls}" loading="lazy" src="${esc(t.t)}" data-full="${esc(t.i || t.t)}" data-cap="${esc(adName)}" alt="" referrerpolicy="no-referrer">` : '';
+}
+function rowHtml(r, level, id, label, hasKids, extraTag = '', img = '') {
   const open = S.open.has(id);
-  return `<tr class="l${level}${hasKids ? ' click' : ''}" data-id="${esc(id)}">
-    <td class="name">${hasKids ? `<span class="caret">${open ? '▾' : '◂'}</span>` : '<span class="caret"></span>'}${label}${extraTag}</td>
+  return `<tr class="l${level}${hasKids ? ' click' : ''}${open ? ' open' : ''}" data-id="${esc(id)}">
+    <td class="name"><span class="cell">${hasKids ? `<span class="caret">${open ? '▾' : '◂'}</span>` : '<span class="caret"></span>'}${img}${label}${extraTag}</span></td>
     <td>${n(r.leads)}</td>
     <td>${r.share}%<span class="share"><i style="width:${Math.min(100, r.share)}%"></i></span></td>
     <td>${n(r.quotes)}</td>
@@ -388,8 +392,7 @@ function rowHtml(r, level, id, label, hasKids, extraTag = '') {
     <td>${r.sp ? money(r.sp) : ''}</td>
     <td>${r.sp ? money(r.cpl) : ''}</td>
     <td>${r.sp ? money(r.cpq) : ''}</td>
-    <td>${r.prev == null ? '' : delta(r.leads, r.prev)}</td>
-    <td class="muted">${esc(r.ls)}</td></tr>`;
+    <td>${r.prev == null ? '' : delta(r.leads, r.prev)}</td></tr>`;
 }
 function renderCampaigns(A, B, a, SA) {
   const total = a.leads;
@@ -401,19 +404,19 @@ function renderCampaigns(A, B, a, SA) {
     const all = c.list.concat(c.spList);
     const unm = !noCamp && all.some(r => !r.mapped) ? '<span class="tag warn">לא ממופה</span>' : '';
     const pfTag = noCamp ? '' : `<span class="tag">${esc(all[0].pf)}</span>`;
-    html += rowHtml(c, 0, id0, `<bdi>${esc(c.key)}</bdi>`, true, pfTag + unm);
+    html += rowHtml(c, 0, id0, nm(c.key), true, unm);
     if (!S.open.has(id0)) continue;
     const kid1 = noCamp ? r => r.ls || 'לא ידוע' : r => r.s || 'ללא Ad Set';
     for (const s of buildRows(c.list, c.prevList, kid1, total, SA ? c.spList : null)) {
       const id1 = id0 + '|' + s.key;
       const kids = !noCamp && (s.list.some(r => r.a) || s.spList.some(r => r.a));
-      html += rowHtml(s, 1, id1, (noCamp ? 'Lead Source: ' : 'Ad Set: ') + `<bdi>${esc(s.key)}</bdi>`, kids);
+      html += rowHtml(s, 1, id1, nm(s.key, noCamp ? '' : 'Ad Set: '), kids);
       if (!kids || !S.open.has(id1)) continue;
-      for (const ad of buildRows(s.list, s.prevList, r => r.a || 'ללא מודעה', total, SA ? s.spList : null)) html += rowHtml(ad, 2, id1 + '|' + ad.key, `מודעה: <bdi>${esc(ad.key)}</bdi>`, false);
+      for (const ad of buildRows(s.list, s.prevList, r => r.a || 'ללא מודעה', total, SA ? s.spList : null)) html += rowHtml(ad, 2, id1 + '|' + ad.key, nm(ad.key), false, '', thumb(ad.key, 'sm'));
     }
   }
   const mc = SA ? metaCosts(A, sumSp(SA)) : null;
-  html += `</tbody><tfoot><tr><td>סה״כ</td><td>${n(a.leads)}</td><td>100%</td><td>${n(a.quotes)}</td><td>${a.rate}%</td><td>${mc ? money(mc.sp) : ''}</td><td>${mc ? money(mc.cpl) : ''}</td><td>${mc ? money(mc.cpq) : ''}</td><td></td><td></td></tr></tfoot>`;
+  html += `</tbody><tfoot><tr><td>סה״כ</td><td>${n(a.leads)}</td><td>100%</td><td>${n(a.quotes)}</td><td>${a.rate}%</td><td>${mc ? money(mc.sp) : ''}</td><td>${mc ? money(mc.cpl) : ''}</td><td>${mc ? money(mc.cpq) : ''}</td><td></td></tr></tfoot>`;
   $('campTable').innerHTML = html;
 }
 
@@ -448,7 +451,7 @@ function renderAds(A, SA) {
   const shown = S.adAll ? rows : rows.slice(0, AD_LIMIT);
   const max = Math.max(1, ...rows.map(r => r.leads));
   let html = '<thead><tr>' + AD_COLS.map(c => `<th data-k="${c.key}" class="${S.adSort.key === c.key ? 'sorted' + (S.adSort.dir > 0 ? ' asc' : '') : ''}">${c.label}</th>`).join('') + '</tr></thead><tbody>';
-  html += shown.map(r => `<tr><td class="ad"><bdi>${esc(r.name)}</bdi></td><td>${n(r.leads)}<span class="share"><i style="width:${(r.leads / max) * 100}%"></i></span></td><td>${n(r.quotes)}</td><td>${r.rate}%</td><td>${r.sp ? money(r.sp) : ''}</td><td>${r.sp ? money(r.cpl) : ''}</td><td>${r.sp ? money(r.cpq) : ''}</td><td class="muted small" title="${esc(r.campNames)}">${r.camps === 1 ? esc(r.campNames) : r.camps + ' קמפיינים'}</td></tr>`).join('')
+  html += shown.map(r => `<tr class="leaf"><td class="ad"><span class="cell">${thumb(r.name)}${nm(r.name)}</span></td><td>${n(r.leads)}<span class="share"><i style="width:${(r.leads / max) * 100}%"></i></span></td><td>${n(r.quotes)}</td><td>${r.rate}%</td><td>${r.sp ? money(r.sp) : ''}</td><td>${r.sp ? money(r.cpl) : ''}</td><td>${r.sp ? money(r.cpq) : ''}</td><td class="muted small" title="${esc(r.campNames)}">${r.camps === 1 ? esc(r.campNames) : r.camps + ' קמפיינים'}</td></tr>`).join('')
     || '<tr><td colspan="8" class="muted">אין לידים עם שם מודעה בטווח הזה</td></tr>';
   const tot = stats(withAd);
   const totSp = SA ? sumSp(spAd) : null;
@@ -482,8 +485,6 @@ function renderFilters() {
   };
   const uniq = f => [...new Set(S.rows.map(f).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'he'));
   $('filters').innerHTML =
-    opts('platform', 'פלטפורמה', uniq(r => r.pf)) +
-    opts('audience', 'קהל', uniq(r => r.au)) +
     opts('status', 'חדש / ישן', uniq(r => r.ns));
 }
 
@@ -543,6 +544,24 @@ function bind() {
   });
   $('adSearch').addEventListener('input', e => { S.adQuery = e.target.value; refresh(); });
   $('adMore').addEventListener('click', () => { S.adAll = !S.adAll; refresh(); });
+  $('campTable').addEventListener('click', e => {
+    const td = e.target.closest('tr:not(.click) td.name');
+    if (td && !e.target.closest('.thumb')) td.classList.toggle('full');
+  });
+  $('adTable').addEventListener('click', e => {
+    const td = e.target.closest('tr.leaf td.ad');
+    if (td && !e.target.closest('.thumb')) td.classList.toggle('full');
+  });
+  document.addEventListener('click', e => {
+    const img = e.target.closest('img.thumb');
+    if (!img) return;
+    e.stopPropagation(); e.preventDefault();
+    $('lbImg').src = img.dataset.full || img.src;
+    $('lbCap').textContent = img.dataset.cap || '';
+    $('lightbox').hidden = false;
+  }, true);
+  $('lightbox').addEventListener('click', () => { $('lightbox').hidden = true; $('lbImg').src = ''; });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') $('lightbox').hidden = true; });
   $('refreshBtn').addEventListener('click', () => refresh(true));
   $('logoutBtn').addEventListener('click', async () => { await fetch('/api/logout', { method: 'POST' }); location.reload(); });
   // auto refresh every 15 minutes while the tab is open

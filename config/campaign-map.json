@@ -133,6 +133,27 @@
    "status": "חדש",
    "audience": null,
    "platform": "גוגל"
+  },
+  {
+   "match": "KLG_GoTo_Lead-ads_GoToLeas",
+   "name": "העברה מגוטוליס",
+   "status": null,
+   "audience": null,
+   "platform": "מטא"
+  },
+  {
+   "match": "KLG_GoTo_HR_",
+   "name": "HR - גיוס עובדים",
+   "status": null,
+   "audience": null,
+   "platform": "מטא"
+  },
+  {
+   "match": "GoTo_ColmobilGo_NEW_26_IDX_Preroll",
+   "name": "IDX Preroll",
+   "status": "חדש",
+   "audience": null,
+   "platform": "אחר"
   }
  ]
 }
