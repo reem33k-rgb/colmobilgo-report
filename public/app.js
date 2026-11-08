@@ -290,7 +290,9 @@ function renderInsights(A, B, a, b) {
       out.push(`השינוי הגדול מול תקופת ההשוואה: <b>${esc(big.k)}</b> ${big.d > 0 ? 'עלה' : 'ירד'} ב-${n(Math.abs(big.d))} לידים.`);
   }
   const noCamp = A.filter(r => !r.c).length;
-  if (pct(noCamp, a.leads) >= 20) out.push({ warn: true, t: `${pct(noCamp, a.leads)}% מהלידים הגיעו בלי שם קמפיין (טלפון, טופס הרשמה, וואטסאפ ועוד).` });
+  $('organicNote').textContent = noCamp
+    ? `${pct(noCamp, a.leads)}% מהלידים בטווח (${n(noCamp)}) הם "אורגני": הגיעו בלי שם קמפיין, למשל טלפון, טופס הרשמה או וואטסאפ.`
+    : '';
   $('insights').innerHTML = out.map(o => typeof o === 'string' ? `<li>${o}</li>` : `<li class="warn">${o.t}</li>`).join('');
 }
 

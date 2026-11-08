@@ -188,3 +188,4 @@ tr.open .nm, td.full .nm { white-space: normal; overflow: visible; max-width: 46
 
 .kpi-note { margin: -6px 0 12px; font-size: 13px; color: var(--ink-2); }
 .kpi-note b { font-weight: 500; color: var(--ink); }
+.foot-note { margin: 16px 2px 0; font-size: 13px; color: var(--ink-3); }
