@@ -158,7 +158,10 @@ tr.open .nm, td.full .nm { white-space: normal; overflow: visible; max-width: 46
 .thumb.sm { width: 30px; height: 30px; flex-basis: 30px; }
 .lightbox { position: fixed; inset: 0; z-index: 50; background: rgba(0,0,0,.78); display: flex; align-items: center; justify-content: center; padding: 20px; }
 .lightbox figure { margin: 0; text-align: center; max-width: 92vw; }
-.lightbox img { max-width: 92vw; max-height: 78vh; border-radius: 10px; background: #fff; }
+.lightbox img, .lightbox video { max-width: 92vw; max-height: 78vh; border-radius: 10px; background: #000; display: block; margin: 0 auto; }
+.lightbox img { background: #fff; }
+.tw { position: relative; display: inline-flex; flex: 0 0 auto; line-height: 0; }
+.tw.vid::after { content: "▶"; position: absolute; inset: 0; margin: auto; width: 18px; height: 18px; border-radius: 50%; background: rgba(0,0,0,.6); color: #fff; font-size: 9px; line-height: 18px; text-align: center; padding-left: 2px; box-sizing: border-box; pointer-events: none; }
 .lightbox figcaption { color: #fff; font-size: 14px; margin-top: 10px; direction: ltr; word-break: break-word; }
 .lb-close { position: absolute; top: 14px; left: 14px; width: 40px; height: 40px; border-radius: 50%; border: 0; background: rgba(255,255,255,.9); font-size: 18px; cursor: pointer; }
 

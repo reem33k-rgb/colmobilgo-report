@@ -379,7 +379,8 @@ function buildRows(list, prevList, keyFn, total, spList) {
 const nm = (text, prefix = '') => `<bdi class="nm" title="${esc(prefix + text)}">${esc(prefix + text)}</bdi>`;
 function thumb(adName, cls = '') {
   const t = adName && S.thumbs[adName];
-  return t ? `<img class="thumb ${cls}" loading="lazy" src="${esc(t.t)}" data-full="${esc(t.i || t.t)}" data-cap="${esc(adName)}" alt="" referrerpolicy="no-referrer">` : '';
+  if (!t) return '';
+  return `<span class="tw${t.v ? ' vid' : ''}"><img class="thumb ${cls}" loading="lazy" src="${esc(t.t)}" data-full="${esc(t.i || t.t)}" data-video="${esc(t.v || '')}" data-cap="${esc(adName)}" alt="" referrerpolicy="no-referrer"></span>`;
 }
 function rowHtml(r, level, id, label, hasKids, extraTag = '', img = '') {
   const open = S.open.has(id);
@@ -554,15 +555,25 @@ function bind() {
     if (td && !e.target.closest('.thumb')) td.classList.toggle('full');
   });
   document.addEventListener('click', e => {
-    const img = e.target.closest('img.thumb');
+    const wrap = e.target.closest('.tw');
+    const img = wrap && wrap.querySelector('img.thumb');
     if (!img) return;
     e.stopPropagation(); e.preventDefault();
-    $('lbImg').src = img.dataset.full || img.src;
+    const vid = $('lbVid'), pic = $('lbImg');
+    if (img.dataset.video) {
+      pic.hidden = true; pic.src = '';
+      vid.hidden = false; vid.poster = img.dataset.full || img.src; vid.src = img.dataset.video;
+      vid.play().catch(() => {});
+    } else {
+      vid.hidden = true; vid.removeAttribute('src');
+      pic.hidden = false; pic.src = img.dataset.full || img.src;
+    }
     $('lbCap').textContent = img.dataset.cap || '';
     $('lightbox').hidden = false;
   }, true);
-  $('lightbox').addEventListener('click', () => { $('lightbox').hidden = true; $('lbImg').src = ''; });
-  document.addEventListener('keydown', e => { if (e.key === 'Escape') $('lightbox').hidden = true; });
+  const closeLb = () => { const v = $('lbVid'); v.pause(); v.removeAttribute('src'); v.load(); $('lbImg').src = ''; $('lightbox').hidden = true; };
+  $('lightbox').addEventListener('click', e => { if (!e.target.closest('video')) closeLb(); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('lightbox').hidden) closeLb(); });
   $('refreshBtn').addEventListener('click', () => refresh(true));
   $('logoutBtn').addEventListener('click', async () => { await fetch('/api/logout', { method: 'POST' }); location.reload(); });
   // auto refresh every 15 minutes while the tab is open
