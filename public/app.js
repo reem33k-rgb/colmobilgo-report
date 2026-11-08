@@ -31,7 +31,7 @@ const S = {
   preset: 'month', from: null, to: null, compare: 'prev',
   filters: { platform: '', audience: '', status: '' },
   names: 'display', sort: { key: 'leads', dir: -1 }, open: new Set(),
-  adSort: { key: 'leads', dir: -1 }, adQuery: '', adAll: false,
+  adSort: { key: 'leads', dir: -1 }, adQuery: '', adAll: false, spend: {}, spendErr: false,
   loaded: null, rows: [], map: [], updatedAt: null, chart: null
 };
 try {
@@ -46,6 +46,8 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': 
 const nf = new Intl.NumberFormat('he-IL');
 const n = v => nf.format(v);
 const pct = (a, b) => (b ? Math.round((a / b) * 1000) / 10 : 0);
+const money = v => (v == null || !isFinite(v) ? '—' : '₪' + nf.format(Math.round(v)));
+const div = (a, b) => (b ? a / b : null);
 
 /* ---------- campaign mapping ---------- */
 const NO_CAMP = 'ללא קמפיין';
@@ -111,6 +113,34 @@ async function ensureData(from, to, fresh) {
   }
 }
 
+/* ---------- Meta spend (CAR2GO account, leasing campaigns) ---------- */
+async function loadSpend(range, fresh) {
+  if (!range) return;
+  const key = range[0] + '|' + range[1];
+  if (S.spend[key] && !fresh) return;
+  try {
+    const res = await api(`/api/spend?from=${range[0]}&to=${range[1]}${fresh ? '&fresh=1' : ''}`);
+    if (!res.ok) throw new Error('spend ' + res.status);
+    const data = await res.json();
+    S.spend[key] = (data.rows || []).map(r => {
+      const k = classify(r.c);
+      return { ...r, cn: k.name, pf: 'מטא', au: k.audience, ns: k.status, mapped: k.mapped };
+    });
+    S.spendErr = false;
+  } catch (e) {
+    if (e.message === 'auth') throw e;
+    S.spendErr = true;
+  }
+}
+function pickSpend(range) {
+  if (!range) return null;
+  const F = S.filters;
+  const rows = S.spend[range[0] + '|' + range[1]];
+  if (!rows) return null;
+  return rows.filter(r => (!F.platform || r.pf === F.platform) && (!F.audience || r.au === F.audience) && (!F.status || r.ns === F.status));
+}
+const sumSp = list => (list || []).reduce((t, r) => t + r.sp, 0);
+
 function setLoading(on) { $('loading').hidden = !on; }
 function showError(msg) { const e = $('error'); e.textContent = msg; e.hidden = !msg; }
 
@@ -161,6 +191,7 @@ async function refresh(fresh = false) {
   try {
     const t = todayIso();
     await ensureData(cmp && cmp[0] < cur[0] ? cmp[0] : cur[0], cur[1] > t ? cur[1] : t, fresh);
+    await Promise.all([loadSpend(cur, fresh), loadSpend(cmp, fresh)]);
   } catch (e) {
     if (e.message !== 'auth') showError(e.message);
     return;
@@ -181,11 +212,12 @@ function render(cur, cmp) {
   $('updated').textContent = S.updatedAt ? 'עודכן ' + S.updatedAt.toLocaleTimeString('he-IL', { hour: '2-digit', minute: '2-digit', timeZone: TZ }) : '';
 
   renderFilters();
-  renderKpis(a, b);
+  const SA = pickSpend(cur), SB = cmp ? pickSpend(cmp) : null;
+  renderKpis(a, b, A, B, SA, SB);
   renderInsights(A, B, a, b);
   renderTrend(cur, cmp, A, B);
-  renderCampaigns(A, B, a);
-  renderAds(A);
+  renderCampaigns(A, B, a, SA);
+  renderAds(A, SA);
   renderAlert();
 }
 
@@ -202,13 +234,33 @@ function delta(cur, prev, unit = '%') {
   return `<span class="${d > 0 ? 'up' : 'down'}"><bdi dir="ltr">${d > 0 ? '+' : ''}${d}%</bdi></span>`;
 }
 
-function renderKpis(a, b) {
+function deltaCost(cur, prev, neutral) {
+  if (cur == null || prev == null || !prev) return '';
+  const d = Math.round(((cur - prev) / prev) * 100);
+  if (!d) return '<span class="muted">ללא שינוי</span>';
+  const cls = neutral ? 'muted' : (d < 0 ? 'up' : 'down');
+  return `<span class="${cls}"><bdi dir="ltr">${d > 0 ? '+' : ''}${d}%</bdi></span>`;
+}
+function metaCosts(list, sp) {
+  const m = list.filter(r => r.pf === 'מטא');
+  const q = m.filter(r => r.yes).length;
+  return { sp, leads: m.length, quotes: q, cpl: div(sp, m.length), cpq: div(sp, q) };
+}
+function renderKpis(a, b, A, B, SA, SB) {
   const k = (lbl, val, cmpHtml, prevTxt) => `<div class="kpi"><div class="lbl">${lbl}</div><div class="val">${val}</div><div class="cmp">${cmpHtml} ${prevTxt ? '· קודם ' + prevTxt : ''}</div></div>`;
   $('kpis').innerHTML =
     k('לידים', n(a.leads), delta(a.leads, b?.leads), b ? n(b.leads) : '') +
     k('נשלחה הצעת מחיר', n(a.quotes), delta(a.quotes, b?.quotes), b ? n(b.quotes) : '') +
     k('% הצעת מחיר מהלידים', a.rate + '%', delta(a.rate, b?.rate, 'pt'), b ? b.rate + '%' : '') +
-    '<div class="kpi soon"><div class="lbl">עלות לליד · עלות להצעה</div><div class="val">₪ —</div><div class="cmp">יתחבר עם תקציב מטא</div></div>';
+    costKpis(A, B, SA, SB);
+}
+function costKpis(A, B, SA, SB) {
+  const k = (lbl, val, cmpHtml, prevTxt, note) => `<div class="kpi cost"><div class="lbl">${lbl}</div><div class="val">${val}</div><div class="cmp">${cmpHtml} ${prevTxt ? '· קודם ' + prevTxt : ''}</div>${note || ''}</div>`;
+  if (!SA) return `<div class="kpi soon"><div class="lbl">הוצאה ועלויות במטא</div><div class="val">₪ —</div><div class="cmp">${S.spendErr ? 'נתוני מטא לא נטענו. נסו לרענן' : 'טוען…'}</div></div>`;
+  const x = metaCosts(A, sumSp(SA)), y = SB && B ? metaCosts(B, sumSp(SB)) : null;
+  return k('הוצאה במטא', money(x.sp), y ? deltaCost(x.sp, y.sp, true) : '', y ? money(y.sp) : '') +
+    k('עלות לליד (מטא)', money(x.cpl), y ? deltaCost(x.cpl, y.cpl) : '', y ? money(y.cpl) : '', `<div class="cmp">${n(x.leads)} לידים ממטא</div>`) +
+    k('עלות להצעת מחיר (מטא)', money(x.cpq), y ? deltaCost(x.cpq, y.cpq) : '', y ? money(y.cpq) : '', `<div class="cmp">${n(x.quotes)} הצעות מחיר ממטא</div>`);
 }
 
 function renderInsights(A, B, a, b) {
@@ -291,6 +343,9 @@ const COLS = [
   { key: 'share', label: '% מהכלל' },
   { key: 'quotes', label: 'הצעות מחיר' },
   { key: 'rate', label: '% הצעה' },
+  { key: 'sp', label: 'הוצאה' },
+  { key: 'cpl', label: 'עלות לליד' },
+  { key: 'cpq', label: 'עלות להצעה' },
   { key: 'delta', label: 'שינוי' },
   { key: 'ls', label: 'Lead Source עיקרי' }
 ];
@@ -298,18 +353,27 @@ function topLs(list) {
   const g = [...groupBy(list, r => r.ls || 'לא ידוע')].sort((a, b) => b[1].length - a[1].length);
   return g.length ? g[0][0] + (g.length > 1 ? ` +${g.length - 1}` : '') : '';
 }
-function buildRows(list, prevList, keyFn, total) {
+const sortVal = v => (v == null ? Infinity : v);
+function buildRows(list, prevList, keyFn, total, spList) {
   const prev = prevList ? groupBy(prevList, keyFn) : null;
-  const rows = [...groupBy(list, keyFn)].map(([k, l]) => {
+  const byLead = groupBy(list, keyFn);
+  const bySp = spList ? groupBy(spList, keyFn) : new Map();
+  const keys = new Set([...byLead.keys(), ...bySp.keys()]);
+  const rows = [...keys].map(k => {
+    const l = byLead.get(k) || [];
+    const spl = bySp.get(k) || [];
     const s = stats(l);
-    return { key: k, list: l, prevList: prev ? prev.get(k) || [] : null, ...s, share: pct(s.leads, total), prev: prev ? (prev.get(k) || []).length : null, ls: topLs(l) };
+    const sp = spList ? sumSp(spl) : null;
+    return { key: k, list: l, spList: spl, prevList: prev ? prev.get(k) || [] : null, ...s, share: pct(s.leads, total),
+      prev: prev ? (prev.get(k) || []).length : null, ls: topLs(l), sp, cpl: sp ? div(sp, s.leads) : null, cpq: sp ? div(sp, s.quotes) : null };
   });
   const { key, dir } = S.sort;
   rows.sort((a, b) => {
     if (key === 'name') return dir * String(a.key).localeCompare(String(b.key), 'he');
     if (key === 'delta') return dir * (((a.leads - (a.prev || 0))) - ((b.leads - (b.prev || 0))));
     if (key === 'ls') return dir * a.ls.localeCompare(b.ls);
-    return dir * (a[key] - b[key]);
+    if (key === 'cpl' || key === 'cpq') return (dir * (sortVal(a[key]) - sortVal(b[key]))) || (b.leads - a.leads);
+    return dir * ((a[key] || 0) - (b[key] || 0));
   });
   return rows;
 }
@@ -321,30 +385,35 @@ function rowHtml(r, level, id, label, hasKids, extraTag = '') {
     <td>${r.share}%<span class="share"><i style="width:${Math.min(100, r.share)}%"></i></span></td>
     <td>${n(r.quotes)}</td>
     <td>${r.rate}%</td>
+    <td>${r.sp ? money(r.sp) : ''}</td>
+    <td>${r.sp ? money(r.cpl) : ''}</td>
+    <td>${r.sp ? money(r.cpq) : ''}</td>
     <td>${r.prev == null ? '' : delta(r.leads, r.prev)}</td>
     <td class="muted">${esc(r.ls)}</td></tr>`;
 }
-function renderCampaigns(A, B, a) {
+function renderCampaigns(A, B, a, SA) {
   const total = a.leads;
   const top = S.names === 'raw' ? r => r.c || NO_CAMP : r => r.cn;
   let html = '<thead><tr>' + COLS.map(c => `<th data-k="${c.key}" class="${S.sort.key === c.key ? 'sorted' + (S.sort.dir > 0 ? ' asc' : '') : ''}">${c.label}</th>`).join('') + '</tr></thead><tbody>';
-  for (const c of buildRows(A, B, top, total)) {
+  for (const c of buildRows(A, B, top, total, SA ? SA.filter(r => top(r) !== NO_CAMP) : null)) {
     const id0 = 'c|' + c.key;
     const noCamp = c.key === NO_CAMP;
-    const unm = !noCamp && c.list.some(r => !r.mapped) ? '<span class="tag warn">לא ממופה</span>' : '';
-    const pfTag = noCamp ? '' : `<span class="tag">${esc(c.list[0].pf)}</span>`;
+    const all = c.list.concat(c.spList);
+    const unm = !noCamp && all.some(r => !r.mapped) ? '<span class="tag warn">לא ממופה</span>' : '';
+    const pfTag = noCamp ? '' : `<span class="tag">${esc(all[0].pf)}</span>`;
     html += rowHtml(c, 0, id0, `<bdi>${esc(c.key)}</bdi>`, true, pfTag + unm);
     if (!S.open.has(id0)) continue;
     const kid1 = noCamp ? r => r.ls || 'לא ידוע' : r => r.s || 'ללא Ad Set';
-    for (const s of buildRows(c.list, c.prevList, kid1, total)) {
+    for (const s of buildRows(c.list, c.prevList, kid1, total, SA ? c.spList : null)) {
       const id1 = id0 + '|' + s.key;
-      const kids = !noCamp && s.list.some(r => r.a);
+      const kids = !noCamp && (s.list.some(r => r.a) || s.spList.some(r => r.a));
       html += rowHtml(s, 1, id1, (noCamp ? 'Lead Source: ' : 'Ad Set: ') + `<bdi>${esc(s.key)}</bdi>`, kids);
       if (!kids || !S.open.has(id1)) continue;
-      for (const ad of buildRows(s.list, s.prevList, r => r.a || 'ללא מודעה', total)) html += rowHtml(ad, 2, id1 + '|' + ad.key, `מודעה: <bdi>${esc(ad.key)}</bdi>`, false);
+      for (const ad of buildRows(s.list, s.prevList, r => r.a || 'ללא מודעה', total, SA ? s.spList : null)) html += rowHtml(ad, 2, id1 + '|' + ad.key, `מודעה: <bdi>${esc(ad.key)}</bdi>`, false);
     }
   }
-  html += `</tbody><tfoot><tr><td>סה״כ</td><td>${n(a.leads)}</td><td>100%</td><td>${n(a.quotes)}</td><td>${a.rate}%</td><td></td><td></td></tr></tfoot>`;
+  const mc = SA ? metaCosts(A, sumSp(SA)) : null;
+  html += `</tbody><tfoot><tr><td>סה״כ</td><td>${n(a.leads)}</td><td>100%</td><td>${n(a.quotes)}</td><td>${a.rate}%</td><td>${mc ? money(mc.sp) : ''}</td><td>${mc ? money(mc.cpl) : ''}</td><td>${mc ? money(mc.cpq) : ''}</td><td></td><td></td></tr></tfoot>`;
   $('campTable').innerHTML = html;
 }
 
@@ -354,23 +423,36 @@ const AD_COLS = [
   { key: 'leads', label: 'לידים' },
   { key: 'quotes', label: 'הצעות מחיר' },
   { key: 'rate', label: '% הצעת מחיר' },
+  { key: 'sp', label: 'הוצאה' },
+  { key: 'cpl', label: 'עלות לליד' },
+  { key: 'cpq', label: 'עלות להצעה' },
   { key: 'camps', label: 'קמפיינים' }
 ];
 const AD_LIMIT = 25;
-function renderAds(A) {
+function renderAds(A, SA) {
   const withAd = A.filter(r => r.a);
+  const spAd = (SA || []).filter(r => r.a);
   const q = S.adQuery.trim().toLowerCase();
-  let rows = [...groupBy(withAd, r => r.a)].map(([k, l]) => ({ name: k, ...stats(l), camps: new Set(l.map(r => r.cn)).size, campNames: [...new Set(l.map(r => r.cn))].join(' · ') }));
+  const byL = groupBy(withAd, r => r.a), byS = groupBy(spAd, r => r.a);
+  let rows = [...new Set([...byL.keys(), ...byS.keys()])].map(k => {
+    const l = byL.get(k) || [], spl = byS.get(k) || [];
+    const cn = [...new Set(l.concat(spl).map(r => r.cn))];
+    const s = stats(l), sp = SA ? sumSp(spl) : null;
+    return { name: k, ...s, sp, cpl: sp ? div(sp, s.leads) : null, cpq: sp ? div(sp, s.quotes) : null, camps: cn.length, campNames: cn.join(' · ') };
+  });
   if (q) rows = rows.filter(r => r.name.toLowerCase().includes(q));
   const { key, dir } = S.adSort;
-  rows.sort((a, b) => key === 'name' ? dir * a.name.localeCompare(b.name) : (dir * (a[key] - b[key])) || (b.leads - a.leads));
+  rows.sort((a, b) => key === 'name' ? dir * a.name.localeCompare(b.name)
+    : (key === 'cpl' || key === 'cpq') ? ((dir * (sortVal(a[key]) - sortVal(b[key]))) || (b.leads - a.leads))
+    : ((dir * ((a[key] || 0) - (b[key] || 0))) || (b.leads - a.leads)));
   const shown = S.adAll ? rows : rows.slice(0, AD_LIMIT);
   const max = Math.max(1, ...rows.map(r => r.leads));
   let html = '<thead><tr>' + AD_COLS.map(c => `<th data-k="${c.key}" class="${S.adSort.key === c.key ? 'sorted' + (S.adSort.dir > 0 ? ' asc' : '') : ''}">${c.label}</th>`).join('') + '</tr></thead><tbody>';
-  html += shown.map(r => `<tr><td class="ad"><bdi>${esc(r.name)}</bdi></td><td>${n(r.leads)}<span class="share"><i style="width:${(r.leads / max) * 100}%"></i></span></td><td>${n(r.quotes)}</td><td>${r.rate}%</td><td class="muted small" title="${esc(r.campNames)}">${r.camps === 1 ? esc(r.campNames) : r.camps + ' קמפיינים'}</td></tr>`).join('')
-    || '<tr><td colspan="5" class="muted">אין לידים עם שם מודעה בטווח הזה</td></tr>';
+  html += shown.map(r => `<tr><td class="ad"><bdi>${esc(r.name)}</bdi></td><td>${n(r.leads)}<span class="share"><i style="width:${(r.leads / max) * 100}%"></i></span></td><td>${n(r.quotes)}</td><td>${r.rate}%</td><td>${r.sp ? money(r.sp) : ''}</td><td>${r.sp ? money(r.cpl) : ''}</td><td>${r.sp ? money(r.cpq) : ''}</td><td class="muted small" title="${esc(r.campNames)}">${r.camps === 1 ? esc(r.campNames) : r.camps + ' קמפיינים'}</td></tr>`).join('')
+    || '<tr><td colspan="8" class="muted">אין לידים עם שם מודעה בטווח הזה</td></tr>';
   const tot = stats(withAd);
-  html += `</tbody><tfoot><tr><td>סה״כ לידים עם שם מודעה</td><td>${n(tot.leads)}</td><td>${n(tot.quotes)}</td><td>${tot.rate}%</td><td></td></tr></tfoot>`;
+  const totSp = SA ? sumSp(spAd) : null;
+  html += `</tbody><tfoot><tr><td>סה״כ</td><td>${n(tot.leads)}</td><td>${n(tot.quotes)}</td><td>${tot.rate}%</td><td>${totSp ? money(totSp) : ''}</td><td>${totSp ? money(div(totSp, tot.leads)) : ''}</td><td>${totSp ? money(div(totSp, tot.quotes)) : ''}</td><td></td></tr></tfoot>`;
   $('adTable').innerHTML = html;
   const more = $('adMore');
   more.hidden = rows.length <= AD_LIMIT;
