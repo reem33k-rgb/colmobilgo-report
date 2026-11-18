@@ -693,9 +693,8 @@ function bind() {
 async function init() {
   setupPin(); renderPresets(); bind();
   try { S.map = (await (await fetch('campaign-map.json')).json()).campaigns || []; } catch { S.map = []; }
-  const res = await fetch('/api/session', { credentials: 'same-origin' }).catch(() => null);
-  if (!res || res.status === 401) { showLock(); return; }
-  $('app').hidden = false;
-  refresh();
+  // Ask for the code on every visit: drop any earlier session, then show the code screen.
+  await fetch('/api/logout', { method: 'POST', credentials: 'same-origin' }).catch(() => null);
+  showLock();
 }
 init();
