@@ -2,6 +2,13 @@
  "_note": "Generated from Excel column F. Match = CRM gtg_campaign after removing hidden RTL marks; exact match first, then 'contains'.",
  "campaigns": [
   {
+   "match": "KLG_GoTo_Private_Leasing",
+   "name": "ליסינג פרטי (Private Leasing)",
+   "status": "ישן",
+   "audience": "פרטי",
+   "platform": "מטא"
+  },
+  {
    "match": "KLG_GoTo_Conversions_Lead-ads_Leasing-FL-B2B_GO05E09E07B03A",
    "name": "OLD | B2B | ליד אדס (מטא)",
    "status": "ישן",

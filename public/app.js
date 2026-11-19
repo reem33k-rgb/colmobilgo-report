@@ -73,13 +73,20 @@ function guessPlatform(c) {
   return 'אחר';
 }
 
+/* ---------- leads kept out of the report (shown only in the table at the bottom) ---------- */
+const EXCLUDE = [
+  { key: 'private', label: 'ליסינג פרטי (Private Leasing)', note: 'פעילות שונה של המותג, הקמפיין נעצר', test: r => /Private_Leasing/i.test(r.c || '') },
+  { key: 'moked', label: 'מוקד כלמוביל (Moked-Colmobil)', note: 'Lead Source של מוקד כלמוביל', test: r => r.ls === 'Moked-Colmobil' }
+];
+const excludeOf = r => { const x = EXCLUDE.find(e => e.test(r)); return x ? x.key : null; };
+
 function enrich(rows) {
   const cache = new Map();
   return rows.map(r => {
     let k = cache.get(r.c);
     if (!k) { k = classify(r.c); cache.set(r.c, k); }
     const dt = new Date(r.t);
-    return { ...r, d: dayFmt.format(dt), mi: minuteOfDay(dt), cn: k.name, pf: k.platform, au: k.audience, ns: k.status, mapped: k.mapped, yes: r.q === 'Yes' };
+    return { ...r, d: dayFmt.format(dt), mi: minuteOfDay(dt), cn: k.name, pf: k.platform, au: k.audience, ns: k.status, mapped: k.mapped, yes: r.q === 'Yes', ex: excludeOf(r) };
   });
 }
 
@@ -120,7 +127,7 @@ async function loadSpend(range, fresh) {
     const data = await res.json();
     S.spend[key] = (data.rows || []).map(r => {
       const k = classify(r.c);
-      return { ...r, cn: k.name, pf: 'מטא', au: k.audience, ns: k.status, mapped: k.mapped };
+      return { ...r, cn: k.name, pf: 'מטא', au: k.audience, ns: k.status, mapped: k.mapped, ex: excludeOf(r) };
     });
     Object.assign(S.thumbs, data.thumbs || {});
     S.spendErr = false;
@@ -134,7 +141,7 @@ function pickSpend(range) {
   const F = S.filters;
   const rows = S.spend[range[0] + '|' + range[1]];
   if (!rows) return null;
-  return rows.filter(r => (!F.platform || r.pf === F.platform) && (!F.audience || r.au === F.audience) && (!F.status || r.ns === F.status));
+  return rows.filter(r => !r.ex && (!F.platform || r.pf === F.platform) && (!F.audience || r.au === F.audience) && (!F.status || r.ns === F.status));
 }
 const sumSp = list => (list || []).reduce((t, r) => t + r.sp, 0);
 
@@ -161,7 +168,7 @@ function compareRange([from, to]) {
 // cutMin: on the last day of the range, only count leads created up to this minute (fair "so far" comparison)
 function pick(from, to, cutMin = null) {
   const F = S.filters;
-  return S.rows.filter(r => r.d >= from && r.d <= to
+  return S.rows.filter(r => !r.ex && r.d >= from && r.d <= to
     && (cutMin == null || r.d !== to || r.mi <= cutMin)
     && (!F.platform || r.pf === F.platform)
     && (!F.audience || r.au === F.audience)
@@ -224,6 +231,7 @@ function render(cur, cmp) {
   renderCampaigns(A, B, a, SA);
   renderAds(A, SA);
   renderOldNew(A, SA);
+  renderExcluded(cur);
   renderAlert();
 }
 
@@ -531,6 +539,17 @@ function renderOldNew(A, SA) {
   block.hidden = false;
 }
 
+function renderExcluded(cur) {
+  const sp = S.spend[cur[0] + '|' + cur[1]] || [];
+  const rows = EXCLUDE.map(e => {
+    const l = S.rows.filter(r => r.ex === e.key && r.d >= cur[0] && r.d <= cur[1]);
+    const st = stats(l), s = sumSp(sp.filter(r => r.ex === e.key));
+    return { e, ...st, sp: s };
+  });
+  $('exTable').innerHTML = '<thead><tr><th>מה הוחרג</th><th>לידים</th><th>הצעות מחיר</th><th>% הצעה</th><th>הוצאה במטא</th><th>סיבה</th></tr></thead><tbody>' +
+    rows.map(r => `<tr><td>${esc(r.e.label)}</td><td>${n(r.leads)}</td><td>${n(r.quotes)}</td><td>${r.rate}%</td><td>${r.sp ? money(r.sp) : '—'}</td><td class="muted small">${esc(r.e.note)}</td></tr>`).join('') + '</tbody>';
+}
+
 /* ---------- ads (flat, across campaigns) ---------- */
 const AD_COLS = [
   { key: 'name', label: 'מודעה' },
@@ -577,7 +596,7 @@ function renderAds(A, SA) {
 const ALERT_SINCE = '2026-11-05T15:00:00Z'; // 5.11.2026 17:00 Israel time - when the alert was turned on
 function renderAlert() {
   // GoToLease form leads (manual transfers) never carry an ad name - not a fault
-  const bad = S.rows.filter(r => r.t >= ALERT_SINCE && r.pf === 'מטא' && !r.a && !/^Lead Form - Leasing - 24\/07/.test(r.c || ''));
+  const bad = S.rows.filter(r => !r.ex && r.t >= ALERT_SINCE && r.pf === 'מטא' && !r.a && !/^Lead Form - Leasing - 24\/07/.test(r.c || ''));
   const box = $('alert');
   if (!bad.length) { box.hidden = true; return; }
   const by = [...groupBy(bad, r => r.c || NO_CAMP)].sort((x, y) => y[1].length - x[1].length);
