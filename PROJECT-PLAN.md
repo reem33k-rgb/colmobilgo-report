@@ -102,6 +102,8 @@ n8n Schedule 08:00 ──> מייל (ובהמשך וואטסאפ) עם לידי�
 
 - עדכון 19.11: מייל הבוקר סופר מעתה **את כל הלידים של התצוגה**, כולל "ליסינג פרטי" (קמפיין Private_Leasing) ו"מוקד כלמוביל" (Lead Source Moked-Colmobil), שעד כה הוצאו מהספירה. תחולה מ-20.11. אתמול (18.11): 65 במקום 55. האתר עדיין מוציא את שתי הקבוצות מהספירה הראשית (מוצגות בטבלה בתחתית) - לא שונה. הערה: לידי מוקד מסוג לקוח פרטי שאינם בתצוגה (כ-55 בשבוע) לא נכנסים כי אינם חלק מהתצוגה ב-CRM.
 
+- עדכון 22.11: לפי בקשת המשתמש הוסרה כל מערכת התראות הכשל ב-n8n (צמתי Error Trigger + Gmail ב-"Facebook Leads -> Dynamics CRM", ו-Workflow "Failure Alert" הועבר לארכיון). המשימה היומית watchdog נשארה, בלי שליחת התראות.
+
 ## פתוח
 1. אישור אדמין ל-n8n ב-Microsoft + חיבור Outlook (ראה למעלה).
 2. מיפוי קמפיינים לא ממופים: KLG_GoTo_HR_GO03A09E07B03A, KLG_GoTo_Lead-ads_GoToLeas_GO07E09E07B03A, KLG GoTo Conversion Lead-ads All Leasing-FL-B2C t1039GO02B09E07B03A, GoTo_ColmobilGo_NEW_26_IDX_Preroll_NETWORK.
